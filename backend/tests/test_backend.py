@@ -271,5 +271,123 @@ def test_enriched_course_recommendations():
         assert "estimated_effort" in s
         assert "practice_project" in s
 
+# Test 11: Universal Multi-Channel Chat Adapters (Point 17: Telegram, WhatsApp, Discord)
+def test_universal_chat_adapters():
+    from backend.app.services.chat_adapters import (
+        process_universal_message,
+        parse_telegram_update,
+        parse_meta_whatsapp_webhook,
+        build_twilio_twiml_reply,
+    )
+
+    # 1. Telegram adapter formatting & inline keyboard
+    tg_res = process_universal_message(
+        channel="telegram",
+        user_id="123456789",
+        message="What opportunities do I have this week?"
+    )
+    assert tg_res["channel"] == "telegram"
+    assert tg_res["platform_payload"]["chat_id"] == "123456789"
+    assert "reply_markup" in tg_res["platform_payload"]
+    assert "inline_keyboard" in tg_res["platform_payload"]["reply_markup"]
+    # Telegram uses single asterisk *bold* instead of **bold**
+    assert "**" not in tg_res["formatted_reply"]
+
+    # 2. WhatsApp adapter formatting (Meta payload + Twilio TwiML)
+    wa_res = process_universal_message(
+        channel="whatsapp",
+        user_id="919876543210",
+        message="How do I improve my ATS score?"
+    )
+    assert wa_res["channel"] == "whatsapp"
+    assert wa_res["platform_payload"]["messaging_product"] == "whatsapp"
+    assert wa_res["platform_payload"]["to"] == "919876543210"
+    assert "**" not in wa_res["formatted_reply"]
+
+    twiml = build_twilio_twiml_reply(wa_res["formatted_reply"], wa_res["suggestions"])
+    assert "<Response><Message>" in twiml and "</Message></Response>" in twiml
+
+    # 3. Discord adapter formatting
+    dc_res = process_universal_message(
+        channel="discord",
+        user_id="discord_42",
+        message="What should I prepare for my interview?"
+    )
+    assert dc_res["channel"] == "discord"
+    assert "content" in dc_res["platform_payload"]
+
+    # 4. Incoming webhook parsers
+    parsed_tg = parse_telegram_update({
+        "update_id": 1,
+        "message": {"chat": {"id": 999}, "text": "hello"}
+    })
+    assert parsed_tg == {"chat_id": "999", "text": "hello", "kind": "message"}
+
+    parsed_wa = parse_meta_whatsapp_webhook({
+        "entry": [{
+            "changes": [{
+                "value": {
+                    "messages": [{"from": "911234567890", "type": "text", "text": {"body": "deadlines"}}]
+                }
+            }]
+        }]
+    })
+    assert parsed_wa == {"from": "911234567890", "text": "deadlines"}
+
+# Test 12: Chatbot Full-Module Integration (Resume Edit, Match, Courses, Readiness, Prep, Rank, History)
+def test_chatbot_all_modules():
+    from backend.app.services.chatbot_service import handle_chat_query, save_user_resume
+    from backend.app.models.schemas import ChatMessageRequest
+
+    uid = "test_full_module_user"
+    # Save a sample resume into session
+    ats = save_user_resume(
+        user_id=uid,
+        filename="sample.pdf",
+        text="Education: B.Tech CSE\nSkills: Python, SQL, Git\nProjects:\nWorked on Python API and made SQL queries.",
+        skills=["python", "sql", "git"],
+        contact_info={"email": "a@b.com"},
+        word_count=16,
+    )
+    assert 0 <= ats["total_ats"] <= 100
+
+    # 1. Resume editing/improvement
+    r_edit = handle_chat_query(ChatMessageRequest(message="/improve"), user_id=uid)
+    assert "Developed and maintained" in r_edit.reply or "Resume Edit" in r_edit.reply
+
+    # 2. Job matching
+    r_match = handle_chat_query(
+        ChatMessageRequest(message="/match Seeking Software Engineer with Python SQL Docker React and FastAPI"),
+        user_id=uid,
+    )
+    assert "TF-IDF Similarity" in r_match.reply
+    assert "docker" in r_match.reply.lower()
+
+    # 3. Courses / skill gap recommendations
+    r_courses = handle_chat_query(ChatMessageRequest(message="/courses"), user_id=uid)
+    assert "Course:" in r_courses.reply
+
+    # 4. Placement readiness prediction with inline overrides
+    r_ready = handle_chat_query(
+        ChatMessageRequest(message="/readiness cgpa=8.5 aptitude=82 projects=3 internships=1 comm=4"),
+        user_id=uid,
+    )
+    assert "Placement Readiness Report" in r_ready.reply
+    assert "8.5" in r_ready.reply
+
+    # 5. Opportunities & 48-hour prep guide
+    r_opp = handle_chat_query(ChatMessageRequest(message="/opportunities"), user_id=uid)
+    assert "Amazon" in r_opp.reply
+
+    r_prep = handle_chat_query(ChatMessageRequest(message="/prep amazon"), user_id=uid)
+    assert "48-Hour Prep Pack" in r_prep.reply
+
+    # 6. Recruiter ranking & history
+    r_rank = handle_chat_query(ChatMessageRequest(message="/rank"), user_id=uid)
+    assert "Candidate A" in r_rank.reply
+
+    r_hist = handle_chat_query(ChatMessageRequest(message="/history"), user_id=uid)
+    assert "Total Analyses" in r_hist.reply
+
 if __name__ == "__main__":
     pytest.main(["-v", __file__])

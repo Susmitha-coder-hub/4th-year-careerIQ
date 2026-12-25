@@ -18,5 +18,10 @@ class Settings(BaseModel):
         "http://localhost:3000",
         "http://127.0.0.1:3000"
     ]
+    # Optional Chat Channel Credentials (loaded from environment variables)
+    TELEGRAM_BOT_TOKEN: str = os.getenv("TELEGRAM_BOT_TOKEN", "")
+    WHATSAPP_VERIFY_TOKEN: str = os.getenv("WHATSAPP_VERIFY_TOKEN", "careerfit-verify-token")
+    WHATSAPP_ACCESS_TOKEN: str = os.getenv("WHATSAPP_ACCESS_TOKEN", "")
+    WHATSAPP_PHONE_NUMBER_ID: str = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "")
 
 settings = Settings()

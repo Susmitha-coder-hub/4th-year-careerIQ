@@ -10,6 +10,8 @@ import {
   Users,
   Bell,
   Bot,
+  ExternalLink,
+  Send,
   X
 } from 'lucide-react';
 
@@ -118,13 +120,27 @@ export default function Sidebar({ activeTab, setActiveTab, mobileOpen, setMobile
         </nav>
 
         {/* Footer info */}
-        <div className="p-4 border-t border-slate-800 bg-slate-950/40 text-xs text-slate-400">
-          <div className="flex items-center justify-between">
-            <span>Status:</span>
-            <span className="text-emerald-400 font-medium">● Local Demo Mode</span>
-          </div>
-          <div className="mt-1 text-[11px] text-indigo-400 font-semibold">
-            Scope: Milestone 2 (~50-60% Planned Scope)
+        <div className="p-4 border-t border-slate-800 bg-slate-950/40 text-xs text-slate-400 space-y-3">
+          <a
+            href="https://t.me/Careerteam_bot"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 font-semibold text-[11px] transition-colors"
+          >
+            <span className="flex items-center space-x-2">
+              <Send size={13} />
+              <span>Open Telegram Bot</span>
+            </span>
+            <ExternalLink size={12} />
+          </a>
+          <div>
+            <div className="flex items-center justify-between">
+              <span>Status:</span>
+              <span className="text-emerald-400 font-medium">● Local Demo Mode</span>
+            </div>
+            <div className="mt-1 text-[11px] text-indigo-400 font-semibold">
+              Scope: Milestone 2 (~50-60% Planned Scope)
+            </div>
           </div>
         </div>
       </aside>

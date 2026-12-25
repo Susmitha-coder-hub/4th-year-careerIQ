@@ -188,3 +188,21 @@ class ChatMessageResponse(BaseModel):
     reply: str
     suggestions: List[str] = Field(default_factory=list)
 
+# --- Universal Multi-Channel Chat Schemas (Point 17) ---
+class UniversalChatRequest(BaseModel):
+    channel: str = Field(default="web", description="Platform name: web, telegram, whatsapp, discord, mobile")
+    user_id: str = Field(default="demo_user", description="Platform-specific user or chat identifier")
+    message: str = Field(..., min_length=1)
+    context_skills: Optional[List[str]] = Field(default_factory=list)
+    context_cgpa: Optional[float] = None
+    context_target_job: Optional[str] = None
+
+class UniversalChatResponse(BaseModel):
+    channel: str
+    user_id: str
+    reply: str
+    formatted_reply: str
+    suggestions: List[str] = Field(default_factory=list)
+    platform_payload: Dict[str, Any] = Field(default_factory=dict)
+
+

@@ -8,9 +8,15 @@ import {
   CheckCircle2, 
   HelpCircle, 
   Loader2, 
-  Layers
+  Layers,
+  MessageSquare,
+  Globe,
+  Terminal,
+  Copy,
+  Check,
+  ExternalLink
 } from 'lucide-react';
-import { sendChatMessage } from '../api/client';
+import { sendChatMessage, fetchChatChannels, sendUniversalChatMessage } from '../api/client';
 
 export default function CareerChatbot({ resumeData, matchingResult }) {
   const [messages, setMessages] = useState([
@@ -28,11 +34,60 @@ export default function CareerChatbot({ resumeData, matchingResult }) {
     "Why is Software Engineer suitable for me?"
   ]);
 
+  // Multi-channel adapter state (Point 17)
+  const [channels, setChannels] = useState([]);
+  const [selectedChannel, setSelectedChannel] = useState('telegram');
+  const [adapterQuery, setAdapterQuery] = useState('What opportunities do I have this week?');
+  const [adapterLoading, setAdapterLoading] = useState(false);
+  const [adapterResult, setAdapterResult] = useState(null);
+  const [copiedCmd, setCopiedCmd] = useState(false);
+
   const chatBottomRef = useRef(null);
 
   useEffect(() => {
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
+
+  useEffect(() => {
+    async function loadChannels() {
+      try {
+        const data = await fetchChatChannels();
+        if (data?.channels) setChannels(data.channels);
+      } catch {
+        // Backend may be offline during initial load
+      }
+    }
+    loadChannels();
+  }, []);
+
+  const handleTestAdapter = async (e) => {
+    if (e) e.preventDefault();
+    if (!adapterQuery.trim() || adapterLoading) return;
+    setAdapterLoading(true);
+    try {
+      const res = await sendUniversalChatMessage({
+        channel: selectedChannel,
+        userId: selectedChannel === 'whatsapp' ? '919876543210' : selectedChannel === 'telegram' ? '123456789' : 'discord_user_42',
+        message: adapterQuery,
+        contextSkills: resumeData?.extracted_skills || [],
+        contextCgpa: 7.8,
+        contextTargetJob: matchingResult?.job_skills?.length ? 'Target Role' : 'Software Engineer',
+      });
+      setAdapterResult(res);
+    } catch {
+      setAdapterResult({ error: 'Could not reach /api/chat/universal. Make sure FastAPI backend is running.' });
+    } finally {
+      setAdapterLoading(false);
+    }
+  };
+
+  const handleCopyCommand = () => {
+    navigator.clipboard?.writeText(
+      '$env:TELEGRAM_BOT_TOKEN="YOUR_BOTFATHER_TOKEN"; python backend/telegram_bot.py'
+    );
+    setCopiedCmd(true);
+    setTimeout(() => setCopiedCmd(false), 2000);
+  };
 
   const handleSend = async (messageText) => {
     const textToSend = messageText || input;
@@ -81,6 +136,44 @@ export default function CareerChatbot({ resumeData, matchingResult }) {
         <p className="text-xs text-slate-600 mt-1">
           Interactive natural language queries powered by the CareerFit Universal Chat API. Ask for deadlines, preparation plans, and profile guidance.
         </p>
+      </div>
+
+      {/* Live Telegram Launch Card (Mobile & Desktop) */}
+      <div className="bg-gradient-to-r from-sky-600 to-indigo-600 text-white rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center space-x-2">
+            <span className="inline-flex items-center space-x-1.5 text-[10px] font-bold uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-full">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
+              <span>Live on Telegram</span>
+            </span>
+            <span className="text-xs font-mono text-sky-100">@Careerteam_bot</span>
+          </div>
+          <h3 className="text-sm sm:text-base font-bold">
+            Use CareerFit in Telegram on Mobile or Desktop
+          </h3>
+          <p className="text-[11px] text-sky-100 leading-relaxed max-w-xl">
+            Upload a PDF resume, edit wording (<code>/improve</code>), match jobs (<code>/match</code>), get courses (<code>/courses</code>), check placement readiness (<code>/readiness</code>), track drives (<code>/opportunities</code>), and more.
+          </p>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+          <a
+            href="https://t.me/Careerteam_bot"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-4 py-2.5 bg-white hover:bg-sky-50 text-sky-700 rounded-xl text-xs font-bold shadow-sm flex items-center justify-center space-x-2 transition-colors"
+          >
+            <Send size={14} />
+            <span>Open in Telegram</span>
+            <ExternalLink size={12} />
+          </a>
+          <a
+            href="tg://resolve?domain=Careerteam_bot"
+            className="px-3.5 py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/30 rounded-xl text-xs font-semibold flex items-center justify-center space-x-1.5 transition-colors"
+          >
+            <span>Open App Directly</span>
+          </a>
+        </div>
       </div>
 
       {/* Chat Container */}
@@ -168,15 +261,129 @@ export default function CareerChatbot({ resumeData, matchingResult }) {
         </form>
       </div>
 
-      {/* Architectural Note (Point 17) */}
-      <div className="bg-slate-900 text-slate-300 rounded-xl p-4 text-xs space-y-2 border border-slate-800">
-        <div className="flex items-center space-x-2 text-indigo-400 font-bold">
-          <Layers size={14} />
-          <span>Point 17 — Platform-Independent Architecture Disclosure</span>
+      {/* Multi-Channel Adapter Panel (Point 17) */}
+      <div className="bg-slate-900 text-slate-200 rounded-2xl p-5 space-y-4 border border-slate-800 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <div className="flex items-center space-x-2 text-indigo-400 font-bold text-xs">
+              <Layers size={15} />
+              <span>Point 17 — Universal Multi-Channel Chat Adapters</span>
+            </div>
+            <p className="text-[11px] text-slate-400 mt-1">
+              Connect the exact same CareerFit AI Core to Telegram, WhatsApp, Discord, or any mobile app via <code>/api/chat/universal</code>.
+            </p>
+          </div>
+          <span className="inline-flex items-center space-x-1.5 text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2.5 py-1 rounded-full self-start sm:self-auto">
+            <Globe size={11} />
+            <span>Platform-Independent</span>
+          </span>
         </div>
-        <p className="text-[11px] text-slate-400 leading-relaxed">
-          The CareerFit chatbot engine is decoupled from frontend channels. The underlying <code>/api/chat/message</code> Universal Chat API can be linked via webhook adapters to Telegram, WhatsApp, or Discord bots without modifying core AI reasoning logic.
-        </p>
+
+        {/* Channel Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {(channels.length ? channels : [
+            { id: 'web', name: 'Web Chat', endpoint: '/api/chat/message', status: 'active' },
+            { id: 'telegram', name: 'Telegram Bot', endpoint: '/api/chat/webhook/telegram', status: 'ready_for_token' },
+            { id: 'whatsapp', name: 'WhatsApp', endpoint: '/api/chat/webhook/whatsapp', status: 'ready_for_token' },
+            { id: 'discord', name: 'Discord / Generic', endpoint: '/api/chat/webhook/discord', status: 'active' },
+          ]).map((ch) => {
+            const isConfigured = ch.status === 'active' || ch.status === 'configured';
+            return (
+              <div
+                key={ch.id}
+                className="bg-slate-800/70 border border-slate-700/80 rounded-xl p-3 space-y-1"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-white">{ch.name}</span>
+                  <span
+                    className={`w-2 h-2 rounded-full ${isConfigured ? 'bg-emerald-400' : 'bg-amber-400'}`}
+                    title={ch.status}
+                  />
+                </div>
+                <div className="text-[10px] text-slate-400 font-mono truncate">{ch.endpoint}</div>
+                <div className={`text-[10px] font-medium ${isConfigured ? 'text-emerald-300' : 'text-amber-300'}`}>
+                  {ch.status === 'active' ? 'Live' : ch.status === 'configured' ? 'Token Connected' : 'Add Token to Go Live'}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Interactive Channel Simulator */}
+        <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-slate-300 flex items-center space-x-1.5">
+              <MessageSquare size={13} className="text-indigo-400" />
+              <span>Test Universal Adapter Payload</span>
+            </span>
+            <div className="flex space-x-1.5">
+              {['telegram', 'whatsapp', 'discord'].map((ch) => (
+                <button
+                  key={ch}
+                  type="button"
+                  onClick={() => {
+                    setSelectedChannel(ch);
+                    setAdapterResult(null);
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold capitalize transition-colors ${
+                    selectedChannel === ch
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                  }`}
+                >
+                  {ch}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <form onSubmit={handleTestAdapter} className="flex items-center space-x-2">
+            <input
+              type="text"
+              value={adapterQuery}
+              onChange={(e) => setAdapterQuery(e.target.value)}
+              placeholder={`Simulate a ${selectedChannel} message...`}
+              className="flex-1 bg-slate-900 border border-slate-700 text-slate-100 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-indigo-500"
+            />
+            <button
+              type="submit"
+              disabled={adapterLoading}
+              className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg"
+            >
+              {adapterLoading ? 'Testing...' : 'Simulate'}
+            </button>
+          </form>
+
+          {adapterResult && (
+            <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 text-[11px] font-mono overflow-x-auto">
+              {adapterResult.error ? (
+                <span className="text-rose-400">{adapterResult.error}</span>
+              ) : (
+                <pre className="text-emerald-300 whitespace-pre-wrap">
+                  {JSON.stringify(adapterResult.platform_payload, null, 2)}
+                </pre>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* One-line Telegram Polling Command */}
+        <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-3">
+          <div className="flex items-center space-x-2 min-w-0">
+            <Terminal size={14} className="text-indigo-400 shrink-0" />
+            <code className="text-[11px] text-slate-300 truncate">
+              $env:TELEGRAM_BOT_TOKEN=&quot;YOUR_BOTFATHER_TOKEN&quot;; python backend/telegram_bot.py
+            </code>
+          </div>
+          <button
+            type="button"
+            onClick={handleCopyCommand}
+            className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-[10px] font-semibold flex items-center space-x-1 shrink-0"
+          >
+            {copiedCmd ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+            <span>{copiedCmd ? 'Copied' : 'Copy'}</span>
+          </button>
+        </div>
       </div>
     </div>
   );

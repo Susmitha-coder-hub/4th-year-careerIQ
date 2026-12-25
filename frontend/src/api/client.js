@@ -185,3 +185,39 @@ export async function sendChatMessage({ message, contextSkills = [], contextCgpa
   }
   return data;
 }
+
+export async function fetchChatChannels() {
+  const res = await fetch(`${API_BASE_URL}/chat/channels`);
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.detail || 'Failed to fetch chat channels');
+  }
+  return data;
+}
+
+export async function sendUniversalChatMessage({
+  channel = 'telegram',
+  userId = 'demo_user_123',
+  message,
+  contextSkills = [],
+  contextCgpa = 7.5,
+  contextTargetJob = '',
+}) {
+  const res = await fetch(`${API_BASE_URL}/chat/universal`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      channel,
+      user_id: userId,
+      message,
+      context_skills: contextSkills,
+      context_cgpa: contextCgpa,
+      context_target_job: contextTargetJob,
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.detail || 'Failed to send universal chat message');
+  }
+  return data;
+}
